@@ -18,10 +18,10 @@ type PlanMapping = {
 }
 
 const PLAN_MAPPING: PlanMapping = {
-    price_1RUwbHGwUnBOuV2zz2vsmQle: { planType: 'STARTER', interval: 'MONTH' },
-    price_1RUwc6GwUnBOuV2z3q4YEHeT: { planType: 'STARTER', interval: 'YEAR' },
-    price_1RUwc6GwUnBOuV2zPxlrt8mH: { planType: 'PRO', interval: 'MONTH' },
-    price_1RUwc6GwUnBOuV2zOd9tXPnw: { planType: 'PRO', interval: 'YEAR' },
+    price_1RobIG0RwVVfQCyFeCUVJYt6: { planType: 'STARTER', interval: 'MONTH' },
+    price_1RobIs0RwVVfQCyFvlgwWrn1: { planType: 'STARTER', interval: 'YEAR' },
+    price_1RobJF0RwVVfQCyFwbEuEmtA: { planType: 'PRO', interval: 'MONTH' },
+    price_1RobJa0RwVVfQCyFRfEMGknA: { planType: 'PRO', interval: 'YEAR' },
 };
 
 export async function POST(req: Request) {
