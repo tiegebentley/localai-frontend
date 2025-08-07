@@ -1,0 +1,280 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "debian-openssl-3.0.x"]
+  output        = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String         @id
+  email         String         @unique
+  firstName     String?
+  lastName      String?
+  imageUrl      String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  credits       Int
+  subscriptions Subscription[]
+  coachProfile  Coach?
+}
+
+model Subscription {
+  id               String          @id @default(uuid())
+  userId           String
+  stripeCustomerId String
+  priceId          String
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  interval         BillingInterval @default(MONTH)
+  planType         PlanType        @default(STARTER)
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum PlanType {
+  STARTER
+  PRO
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+model Coach {
+  id                String        @id @default(uuid())
+  userId            String        @unique
+  specializations   String[]      // e.g., ["Youth Development", "Tactical Analysis"]
+  experienceYears   Int?
+  certifications    String[]      // e.g., ["UEFA B", "USSF National C"]
+  location          String?
+  timezone          String?
+  bio               String?
+  hourlyRate        Decimal?      @db.Decimal(10, 2)
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clients           Client[]
+  sessions          Session[]
+  contentLibrary    Content[]
+  campaigns         Campaign[]
+  
+  @@index([userId])
+  @@index([isActive])
+}
+
+model Client {
+  id                String        @id @default(uuid())
+  coachId           String
+  firstName         String
+  lastName          String
+  email             String?
+  phone             String?
+  dateOfBirth       DateTime?
+  guardianName      String?       // Required for under-18 players (COPPA compliance)
+  guardianEmail     String?
+  guardianPhone     String?
+  skillLevel        SkillLevel    @default(BEGINNER)
+  position          String?
+  goals             String?
+  medicalNotes      String?
+  isMinor           Boolean       @default(false)  // COPPA compliance flag
+  consentGiven      Boolean       @default(false)  // GDPR/COPPA consent
+  consentDate       DateTime?
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  sessions          Session[]
+  progressReports   ProgressReport[]
+  sessionParticipations SessionParticipant[]
+  
+  @@index([coachId])
+  @@index([isActive])
+  @@index([isMinor])
+}
+
+model Session {
+  id                String        @id @default(uuid())
+  coachId           String
+  clientId          String?       // Null for group sessions
+  title             String
+  description       String?
+  sessionType       SessionType
+  startTime         DateTime
+  endTime           DateTime
+  location          String?
+  isOnline          Boolean       @default(false)
+  maxParticipants   Int?          // For group sessions
+  price             Decimal?      @db.Decimal(10, 2)
+  status            SessionStatus @default(SCHEDULED)
+  weatherDependent  Boolean       @default(false)
+  notes             String?
+  recordingUrl      String?       // For video analysis sessions
+  feedback          String?
+  rating            Int?          // 1-5 star rating
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  client            Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  participants      SessionParticipant[]
+  
+  @@index([coachId])
+  @@index([clientId])
+  @@index([startTime])
+  @@index([status])
+}
+
+model SessionParticipant {
+  id                String        @id @default(uuid())
+  sessionId         String
+  clientId          String
+  attended          Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  
+  session           Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  client            Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  
+  @@unique([sessionId, clientId])
+  @@index([sessionId])
+  @@index([clientId])
+}
+
+model Content {
+  id                String        @id @default(uuid())
+  coachId           String
+  youtubeVideoId    String        @unique
+  title             String
+  description       String?
+  thumbnailUrl      String?
+  duration          Int?          // Duration in seconds
+  publishedAt       DateTime?
+  channelTitle      String?
+  category          ContentCategory
+  tags              String[]
+  difficulty        SkillLevel?
+  isBookmarked      Boolean       @default(false)
+  personalNotes     String?
+  rating            Int?          // 1-5 star rating by coach
+  viewCount         Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  
+  @@index([coachId])
+  @@index([category])
+  @@index([difficulty])
+  @@index([isBookmarked])
+}
+
+model Campaign {
+  id                String        @id @default(uuid())
+  coachId           String
+  name              String
+  adAccountId       String
+  campaignId        String?       // Google Ads campaign ID
+  targetLocation    String
+  budget            Decimal       @db.Decimal(10, 2)
+  dailyBudget       Decimal?      @db.Decimal(10, 2)
+  startDate         DateTime
+  endDate           DateTime?
+  status            CampaignStatus @default(DRAFT)
+  objective         String        // e.g., "Lead Generation", "Brand Awareness"
+  targetAudience    Json          // Stored as JSON for flexibility
+  keywords          String[]
+  adCopy            String?
+  landingPageUrl    String?
+  impressions       Int           @default(0)
+  clicks            Int           @default(0)
+  conversions       Int           @default(0)
+  cost              Decimal       @default(0) @db.Decimal(10, 2)
+  ctr               Decimal?      @db.Decimal(5, 4) // Click-through rate
+  cpc               Decimal?      @db.Decimal(10, 2) // Cost per click
+  cpa               Decimal?      @db.Decimal(10, 2) // Cost per acquisition
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  coach             Coach         @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  
+  @@index([coachId])
+  @@index([status])
+  @@index([startDate])
+}
+
+model ProgressReport {
+  id                String        @id @default(uuid())
+  clientId          String
+  title             String
+  content           String
+  skillsAssessed    Json          // JSON object with skill ratings
+  goals             String?
+  recommendations   String?
+  videoHighlights   String[]      // URLs to video highlights
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  client            Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  
+  @@index([clientId])
+  @@index([createdAt])
+}
+
+enum SessionType {
+  INDIVIDUAL_TRAINING
+  GROUP_TRAINING
+  VIDEO_ANALYSIS
+  TACTICAL_SESSION
+  FITNESS_TRAINING
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  PROFESSIONAL
+}
+
+enum ContentCategory {
+  TACTICAL_ANALYSIS
+  PLAYER_DEVELOPMENT
+  COACHING_PSYCHOLOGY
+  TRAINING_SESSION_DESIGN
+  FITNESS_CONDITIONING
+  GOALKEEPING
+  YOUTH_DEVELOPMENT
+  MATCH_ANALYSIS
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}

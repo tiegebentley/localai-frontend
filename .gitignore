@@ -3,3 +3,37 @@ venv_linux
 __pycache__
 .ruff_cache
 .pytest_cache
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Database volumes
+supabase-project/volumes/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Submodules and examples
+examples/
+local-ai-packaged/
+saas-starterkit-sb/
+supabase/
